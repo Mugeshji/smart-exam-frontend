@@ -58,11 +58,12 @@ export default function TakeExamPage() {
         const marksRes = await answerApi.calculateObtainedMarks(attemptId);
         const obtainedMarks = Number(marksRes.data ?? 0);
         await attemptApi.submitExam(attemptId, obtainedMarks);
+        localStorage.removeItem(`exam_end_${attemptId}`);
         navigate(`/student/results/${attemptId}`, { replace: true });
       } catch (err) {
         setError(
           err.response?.data?.message ||
-            'Failed to submit exam. Please try again.'
+          'Failed to submit exam. Please try again.'
         );
         setSubmitting(false);
       }
@@ -111,11 +112,13 @@ export default function TakeExamPage() {
         setSelectedAnswers(initialMap);
 
         const durationMins = Number(attemptData.exam?.duration || 30);
-        const startedMs = attemptData.startedAt
-          ? new Date(attemptData.startedAt).getTime()
-          : Date.now();
-        const endMs = startedMs + durationMins * 60 * 1000;
-        const remaining = Math.max(0, Math.floor((endMs - Date.now()) / 1000));
+        const storageKey = `exam_end_${attemptId}`;
+        let endMs = Number(localStorage.getItem(storageKey));
+        if (!endMs || Number.isNaN(endMs)) {
+          endMs = Date.now() + durationMins * 60 * 1000;
+          localStorage.setItem(storageKey, String(endMs));
+        }
+        const remaining = Math.max(1, Math.floor((endMs - Date.now()) / 1000));
         setSecondsLeft(remaining);
       } catch (err) {
         if (active) {
@@ -169,8 +172,8 @@ export default function TakeExamPage() {
       setSavingStatus('Could not save answer');
       setError(
         err.response?.data?.message ||
-          err.response?.data?.error ||
-          'Failed to save your selected answer.'
+        err.response?.data?.error ||
+        'Failed to save your selected answer.'
       );
     } finally {
       pendingSavesRef.current.delete(savePromise);
@@ -348,9 +351,8 @@ export default function TakeExamPage() {
                   <button
                     key={q.questionId}
                     type="button"
-                    className={`q-nav-btn ${isCurrent ? 'current' : ''} ${
-                      !isCurrent && isAnswered ? 'answered' : ''
-                    }`}
+                    className={`q-nav-btn ${isCurrent ? 'current' : ''} ${!isCurrent && isAnswered ? 'answered' : ''
+                      }`}
                     onClick={() => setCurrentIndex(idx)}
                   >
                     {idx + 1}
