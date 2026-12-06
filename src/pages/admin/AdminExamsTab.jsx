@@ -130,7 +130,29 @@ export default function AdminExamsTab({ exams, onRefresh }) {
     }
   };
 
-  const openManageQuestions = async (exam) => {
+  const syncExamTotalMarks = async (exam, assignedList) => {
+    const computedTotal = assignedList.reduce(
+      (sum, item) => sum + (Number(item.marks) || 0),
+      0
+    );
+    if (computedTotal > 0 && computedTotal !== Number(exam.totalMarks)) {
+      await examApi.updateExam(exam.examId, {
+        examTitle: exam.examTitle,
+        subject: exam.subject,
+        duration: Number(exam.duration),
+        totalMarks: computedTotal,
+        startTime: toLocalDateTimePayload(exam.startTime),
+        endTime: toLocalDateTimePayload(exam.endTime),
+        status: exam.status,
+      });
+      setManagingExam((prev) =>
+        prev ? { ...prev, totalMarks: computedTotal } : prev
+      );
+      await onRefresh();
+    }
+  };
+
+  const openManageQuestions = async (exam, syncTotal = false) => {
     setManagingExam(exam);
     setQModalError('');
     setQModalLoading(true);
@@ -143,6 +165,10 @@ export default function AdminExamsTab({ exams, onRefresh }) {
       const all = Array.isArray(allRes.data) ? allRes.data : [];
       setAssignedQuestions(assigned);
       setAllQuestions(all);
+
+      if (syncTotal) {
+        await syncExamTotalMarks(exam, assigned);
+      }
 
       const assignedIds = new Set(assigned.map((item) => item.questionId));
       const firstUnassigned = all.find((q) => !assignedIds.has(q.questionId));
@@ -167,7 +193,7 @@ export default function AdminExamsTab({ exams, onRefresh }) {
         Number(selectedQuestionId),
         Number(questionMarks) || 1
       );
-      await openManageQuestions(managingExam);
+      await openManageQuestions(managingExam, true);
     } catch (err) {
       setQModalError(extractApiError(err, 'Failed to assign question.'));
     }
@@ -178,7 +204,7 @@ export default function AdminExamsTab({ exams, onRefresh }) {
     setQModalError('');
     try {
       await examQuestionApi.removeQuestion(managingExam.examId, questionId);
-      await openManageQuestions(managingExam);
+      await openManageQuestions(managingExam, true);
     } catch (err) {
       setQModalError(extractApiError(err, 'Failed to remove question.'));
     }
@@ -299,7 +325,15 @@ export default function AdminExamsTab({ exams, onRefresh }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
-              <h2>Questions for {managingExam.examTitle}</h2>
+              <div>
+                <h2>Questions for {managingExam.examTitle}</h2>
+                <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+                  Total Assigned Marks:{' '}
+                  <strong>
+                    {assignedQuestions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0)}
+                  </strong>
+                </p>
+              </div>
               <button
                 type="button"
                 className="icon-btn"

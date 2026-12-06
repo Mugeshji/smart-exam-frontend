@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Award, CheckCircle2, XCircle } from 'lucide-react';
 import { answerApi } from '../../api/answerApi';
 import { attemptApi } from '../../api/attemptApi';
+import { examQuestionApi } from '../../api/examQuestionApi';
 import AppLayout, {
   formatDateTime,
   getStatusBadgeClass,
@@ -14,6 +15,7 @@ export default function ExamResultPage() {
 
   const [attempt, setAttempt] = useState(null);
   const [answers, setAnswers] = useState([]);
+  const [assignedTotalMarks, setAssignedTotalMarks] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -28,8 +30,24 @@ export default function ExamResultPage() {
           answerApi.getAnswersByAttempt(attemptId),
         ]);
         if (!active) return;
-        setAttempt(attemptRes.data);
+        const attemptData = attemptRes.data;
+        setAttempt(attemptData);
         setAnswers(Array.isArray(answersRes.data) ? answersRes.data : []);
+
+        if (attemptData?.exam?.examId) {
+          try {
+            const eqRes = await examQuestionApi.getByExam(attemptData.exam.examId);
+            if (active && Array.isArray(eqRes.data)) {
+              const total = eqRes.data.reduce(
+                (sum, q) => sum + (Number(q.marks) || 0),
+                0
+              );
+              setAssignedTotalMarks(total);
+            }
+          } catch {
+            // Fallback to attempt.exam.totalMarks
+          }
+        }
       } catch (err) {
         if (active) {
           setError(
@@ -54,7 +72,8 @@ export default function ExamResultPage() {
     );
   }
 
-  const totalMarks = attempt?.exam?.totalMarks || 0;
+  const totalMarks =
+    assignedTotalMarks > 0 ? assignedTotalMarks : (attempt?.exam?.totalMarks || 0);
   const obtainedMarks = attempt?.obtainedMarks ?? 0;
   const percentage =
     totalMarks > 0 ? Math.round((obtainedMarks / totalMarks) * 100) : 0;

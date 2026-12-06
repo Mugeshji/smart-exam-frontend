@@ -190,6 +190,12 @@ export default function TakeExamPage() {
 
   const currentQuestion = questions[currentIndex];
   const answeredCount = Object.keys(selectedAnswers).length;
+  const assignedTotalMarks = questions.reduce(
+    (sum, q) => sum + (Number(q.marks) || 0),
+    0
+  );
+  const displayTotalMarks =
+    assignedTotalMarks > 0 ? assignedTotalMarks : attempt?.exam?.totalMarks;
 
   return (
     <AppLayout>
@@ -200,6 +206,7 @@ export default function TakeExamPage() {
           </h1>
           <p style={{ color: 'var(--color-text-secondary)', fontSize: '14px' }}>
             {attempt?.exam?.subject} &bull; Total Marks: {attempt?.exam?.totalMarks}
+            {attempt?.exam?.subject} &bull; Total Marks: {displayTotalMarks}
           </p>
         </div>
 
